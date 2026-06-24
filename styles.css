@@ -1,0 +1,828 @@
+/* ─── Design Tokens ─────────────────────────────────────── */
+
+:root {
+  --bg-primary: #0f0f17;
+  --bg-secondary: #1a1a2e;
+  --bg-card: #16162a;
+  --bg-hover: #222244;
+  --text-primary: #e8e8f0;
+  --text-secondary: #8888aa;
+  --text-muted: #555577;
+  --border: #2a2a44;
+  --border-subtle: #1e1e38;
+  --accent: #6366f1;
+  --accent-glow: rgba(99, 102, 241, 0.15);
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --progress-bg: #1e1e38;
+  --progress-fill: #6366f1;
+  --scrollbar-track: #16162a;
+  --scrollbar-thumb: #2a2a44;
+
+  /* Branch colors */
+  --branch-0: #6366f1;
+  --branch-1: #8b5cf6;
+  --branch-2: #ec4899;
+  --branch-3: #f43f5e;
+  --branch-4: #f97316;
+  --branch-5: #eab308;
+  --branch-6: #22c55e;
+  --branch-7: #14b8a6;
+  --branch-8: #06b6d4;
+  --branch-9: #3b82f6;
+
+  /* Spacing */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+
+  /* Tree layout */
+  --tree-indent: 28px;
+  --tree-line-width: 2px;
+  --tree-node-gap: 2px;
+  --tree-connector-radius: 8px;
+
+  /* Typography */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-md: 14px;
+  --font-size-lg: 16px;
+  --font-size-xl: 20px;
+  --font-size-2xl: 24px;
+
+  /* Transitions */
+  --transition-fast: 120ms ease;
+  --transition-normal: 200ms ease;
+  --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 0 20px var(--accent-glow);
+}
+
+/* ─── Light Theme ───────────────────────────────────────── */
+
+[data-theme="light"] {
+  --bg-primary: #f8f9fc;
+  --bg-secondary: #ffffff;
+  --bg-card: #ffffff;
+  --bg-hover: #f0f0f5;
+  --text-primary: #1a1a2e;
+  --text-secondary: #555577;
+  --text-muted: #8888aa;
+  --border: #e2e2ee;
+  --border-subtle: #ededf5;
+  --accent: #6366f1;
+  --accent-glow: rgba(99, 102, 241, 0.1);
+  --progress-bg: #e8e8f0;
+  --scrollbar-track: #f0f0f5;
+  --scrollbar-thumb: #ccccdd;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* ─── Global Reset ──────────────────────────────────────── */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-family);
+  font-size: var(--font-size-md);
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ─── Scrollbar ─────────────────────────────────────────── */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* ─── Layout ────────────────────────────────────────────── */
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md) var(--space-lg);
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  gap: var(--space-md);
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.header h1 {
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.header h1 .icon {
+  font-size: var(--font-size-2xl);
+  opacity: 0.8;
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ─── Sidebar ───────────────────────────────────────────── */
+
+.sidebar {
+  width: 260px;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+
+.sidebar-section {
+  padding: var(--space-md);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sidebar-section h3 {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: var(--space-sm);
+}
+
+/* ─── Content Area ──────────────────────────────────────── */
+
+.content {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-lg);
+}
+
+/* ─── Stats Bar ─────────────────────────────────────────── */
+
+.stats-bar {
+  display: flex;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
+  flex-wrap: wrap;
+}
+
+.stat-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  transition: border-color var(--transition-fast);
+}
+
+.stat-pill .stat-value {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stat-pill .stat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ─── Buttons ───────────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-family: inherit;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--text-muted);
+}
+
+.btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: var(--shadow-glow);
+}
+
+.btn-icon {
+  padding: 6px;
+  border-radius: 6px;
+}
+
+/* ─── Toggle Group ──────────────────────────────────────── */
+
+.toggle-group {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.toggle-group .btn {
+  border: none;
+  border-radius: 0;
+  border-right: 1px solid var(--border);
+}
+
+.toggle-group .btn:last-child {
+  border-right: none;
+}
+
+/* ─── Filter Chips ──────────────────────────────────────── */
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-family: inherit;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  margin-bottom: 4px;
+  margin-right: 4px;
+}
+
+.filter-chip:hover {
+  border-color: var(--text-muted);
+  color: var(--text-primary);
+}
+
+.filter-chip.active {
+  background: var(--accent-glow);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.filter-chip .chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ─── Tree View ─────────────────────────────────────────── */
+
+.tree-container {
+  padding: var(--space-sm) 0;
+}
+
+.tree-node {
+  position: relative;
+}
+
+.tree-node-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 5px var(--space-sm);
+  padding-left: var(--space-md);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+  position: relative;
+  min-height: 32px;
+}
+
+.tree-node-content:hover {
+  background: var(--bg-hover);
+}
+
+/* Git-style connector lines */
+.tree-connector {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--tree-indent);
+  height: 100%;
+  pointer-events: none;
+}
+
+.tree-connector .line-vertical {
+  position: absolute;
+  left: 10px;
+  top: 0;
+  bottom: 0;
+  width: var(--tree-line-width);
+  background: var(--border);
+}
+
+.tree-connector .line-horizontal {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 16px;
+  height: var(--tree-line-width);
+  background: var(--border);
+}
+
+.tree-connector .line-curve {
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-left: var(--tree-line-width) solid var(--border);
+  border-bottom: var(--tree-line-width) solid var(--border);
+  border-bottom-left-radius: var(--tree-connector-radius);
+}
+
+/* Node icons */
+.tree-icon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.tree-icon.tag-icon {
+  color: var(--accent);
+}
+
+.tree-icon.project-icon {
+  color: var(--text-secondary);
+}
+
+.tree-icon.task-icon {
+  font-size: 12px;
+}
+
+/* Expand/collapse toggle */
+.tree-toggle {
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: transform var(--transition-normal);
+  flex-shrink: 0;
+  border: none;
+  background: none;
+  padding: 0;
+}
+
+.tree-toggle.collapsed {
+  transform: rotate(-90deg);
+}
+
+.tree-toggle.empty {
+  visibility: hidden;
+}
+
+/* Node title */
+.tree-title {
+  flex: 1;
+  font-size: var(--font-size-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-title.done {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.tree-title.tag-title {
+  font-weight: 600;
+  font-size: var(--font-size-md);
+}
+
+.tree-title.project-title {
+  font-weight: 600;
+  font-size: var(--font-size-md);
+}
+
+/* Node badges */
+.tree-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.tree-badge.progress-badge {
+  background: var(--accent-glow);
+  color: var(--accent);
+}
+
+.tree-badge.estimate-badge {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.tree-badge.due-badge {
+  background: rgba(245, 158, 11, 0.1);
+  color: var(--warning);
+}
+
+.tree-badge.overdue-badge {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--danger);
+}
+
+/* Status indicators */
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 2px solid;
+}
+
+.status-dot.done {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.status-dot.in-progress {
+  background: transparent;
+  border-color: var(--accent);
+  position: relative;
+}
+
+.status-dot.in-progress::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  background: var(--accent);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.status-dot.todo {
+  background: transparent;
+  border-color: var(--text-muted);
+}
+
+/* Mini progress bar in tree */
+.tree-progress {
+  width: 48px;
+  height: 4px;
+  background: var(--progress-bg);
+  border-radius: 2px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.tree-progress-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width var(--transition-slow);
+}
+
+/* Children container */
+.tree-children {
+  padding-left: var(--tree-indent);
+  overflow: hidden;
+  transition: max-height var(--transition-slow), opacity var(--transition-normal);
+}
+
+.tree-children.collapsed {
+  max-height: 0;
+  opacity: 0;
+}
+
+/* ─── Timeline View ─────────────────────────────────────── */
+
+.timeline-container {
+  overflow-x: auto;
+  overflow-y: auto;
+  position: relative;
+}
+
+.timeline-header {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border);
+}
+
+.timeline-labels {
+  width: 250px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  background: var(--bg-secondary);
+}
+
+.timeline-grid {
+  flex: 1;
+  position: relative;
+  min-width: 600px;
+}
+
+.timeline-day-header {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 36px;
+  font-size: var(--font-size-xs);
+  color: var(--text-muted);
+  border-right: 1px solid var(--border-subtle);
+}
+
+.timeline-day-header.weekend {
+  background: var(--bg-hover);
+  color: var(--text-muted);
+}
+
+.timeline-day-header.today {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.timeline-row {
+  display: flex;
+  height: 32px;
+  align-items: center;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.timeline-row:hover {
+  background: var(--bg-hover);
+}
+
+.timeline-row-label {
+  width: 250px;
+  flex-shrink: 0;
+  padding: 0 var(--space-md);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-right: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.timeline-row-bar-area {
+  flex: 1;
+  position: relative;
+  height: 100%;
+  min-width: 600px;
+}
+
+.timeline-bar {
+  position: absolute;
+  height: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 4px;
+  min-width: 4px;
+  transition: opacity var(--transition-fast);
+  cursor: pointer;
+}
+
+.timeline-bar:hover {
+  opacity: 0.85;
+  box-shadow: var(--shadow-md);
+}
+
+.timeline-bar .bar-label {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 10px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 12px);
+}
+
+.timeline-bar .bar-progress {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  border-radius: 4px;
+  opacity: 0.3;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.timeline-today-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--danger);
+  z-index: 5;
+  opacity: 0.7;
+}
+
+.timeline-today-line::before {
+  content: 'Today';
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: var(--danger);
+  white-space: nowrap;
+}
+
+/* ─── Tooltip ───────────────────────────────────────────── */
+
+.tooltip {
+  position: fixed;
+  z-index: 1000;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: var(--space-md);
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+  max-width: 280px;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.tooltip.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.tooltip h4 {
+  font-size: var(--font-size-md);
+  margin-bottom: var(--space-xs);
+  line-height: 1.3;
+}
+
+.tooltip .tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  padding: 2px 0;
+}
+
+.tooltip .tooltip-row .tooltip-label {
+  color: var(--text-muted);
+}
+
+/* ─── No Data ───────────────────────────────────────────── */
+
+.no-data {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 60vh;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.no-data .no-data-icon {
+  font-size: 48px;
+  margin-bottom: var(--space-md);
+  opacity: 0.3;
+}
+
+.no-data h3 {
+  font-size: var(--font-size-lg);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-xs);
+}
+
+/* ─── Animations ────────────────────────────────────────── */
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.tree-node {
+  animation: fadeIn var(--transition-slow) both;
+}
+
+.tree-node:nth-child(1) { animation-delay: 0ms; }
+.tree-node:nth-child(2) { animation-delay: 30ms; }
+.tree-node:nth-child(3) { animation-delay: 60ms; }
+.tree-node:nth-child(4) { animation-delay: 90ms; }
+.tree-node:nth-child(5) { animation-delay: 120ms; }
+.tree-node:nth-child(6) { animation-delay: 150ms; }
+.tree-node:nth-child(7) { animation-delay: 180ms; }
+.tree-node:nth-child(8) { animation-delay: 210ms; }
+.tree-node:nth-child(9) { animation-delay: 240ms; }
+.tree-node:nth-child(10) { animation-delay: 270ms; }
+
+/* ─── Responsive ────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  .sidebar {
+    display: none;
+  }
+
+  .header h1 {
+    font-size: var(--font-size-lg);
+  }
+
+  .stats-bar {
+    flex-wrap: wrap;
+  }
+
+  .content {
+    padding: var(--space-md);
+  }
+}

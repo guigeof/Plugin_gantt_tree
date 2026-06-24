@@ -1,0 +1,14 @@
+{
+  "name": "project-roadmap-plugin",
+  "version": "1.0.0",
+  "description": "Hierarchical project visualization plugin for Super Productivity",
+  "main": "dist/plugin.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch"
+  },
+  "devDependencies": {
+    "@super-productivity/plugin-api": "file:../../super-productivity/super-productivity/packages/plugin-api",
+    "typescript": "^5.0.0"
+  }
+}

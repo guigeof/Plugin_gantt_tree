@@ -1,0 +1,25 @@
+{
+  "name": "Project Roadmap",
+  "id": "project-roadmap-plugin",
+  "manifestVersion": 1,
+  "version": "1.0.0",
+  "minSupVersion": "14.0.0",
+  "description": "Hierarchical project visualization — Git-tree and Gantt timeline views of all open projects grouped by tags (areas), projects, and tasks",
+  "hooks": [
+    "taskUpdate",
+    "taskComplete",
+    "taskDelete"
+  ],
+  "permissions": [
+    "tasks",
+    "projects",
+    "tags",
+    "ui"
+  ],
+  "iFrame": true,
+  "isSkipMenuEntry": false,
+  "type": "standard",
+  "assets": ["index.html", "tree-view.js", "timeline-view.js", "styles.css"],
+  "icon": "icon.svg",
+  "sidePanel": false
+}

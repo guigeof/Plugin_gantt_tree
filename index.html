@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Roadmap</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app">
+        <!-- Header -->
+        <div class="header">
+            <div class="header-left">
+                <h1>
+                    <span class="icon">🌳</span>
+                    Project Roadmap
+                </h1>
+            </div>
+
+            <div class="header-controls">
+                <!-- View toggle -->
+                <div class="toggle-group">
+                    <button class="btn active" id="btnTreeView" title="Tree View">
+                        🌳 Tree
+                    </button>
+                    <button class="btn" id="btnTimelineView" title="Timeline View">
+                        📅 Timeline
+                    </button>
+                </div>
+
+                <!-- Done tasks toggle -->
+                <button class="btn" id="btnToggleDone" title="Show/hide completed tasks">
+                    ✅ Done
+                </button>
+
+                <!-- Zoom (timeline only) -->
+                <button class="btn btn-icon" id="btnZoomOut" title="Zoom out" style="display:none">
+                    ➖
+                </button>
+                <button class="btn btn-icon" id="btnZoomIn" title="Zoom in" style="display:none">
+                    ➕
+                </button>
+
+                <!-- Refresh -->
+                <button class="btn btn-icon" id="btnRefresh" title="Refresh data">
+                    🔄
+                </button>
+
+                <!-- Theme toggle -->
+                <button class="btn btn-icon" id="btnTheme" title="Toggle theme">
+                    🌙
+                </button>
+            </div>
+        </div>
+
+        <div class="main">
+            <!-- Sidebar: Filters -->
+            <div class="sidebar" id="sidebar">
+                <!-- Stats -->
+                <div class="sidebar-section">
+                    <h3>Overview</h3>
+                    <div id="statsContainer" style="font-size: 13px; color: var(--text-secondary); line-height: 1.8">
+                        Loading...
+                    </div>
+                </div>
+
+                <!-- Tag filters -->
+                <div class="sidebar-section">
+                    <h3>Filter by Area</h3>
+                    <div id="tagFilters">
+                        <!-- dynamically populated -->
+                    </div>
+                </div>
+
+                <!-- Status filters -->
+                <div class="sidebar-section">
+                    <h3>Status</h3>
+                    <div id="statusFilters">
+                        <button class="filter-chip active" data-status="all">All</button>
+                        <button class="filter-chip" data-status="todo">⏳ Todo</button>
+                        <button class="filter-chip" data-status="in-progress">🔄 In Progress</button>
+                        <button class="filter-chip" data-status="done">✅ Done</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content: Tree or Timeline -->
+            <div class="content">
+                <!-- Stats bar -->
+                <div class="stats-bar" id="statsBar"></div>
+
+                <!-- View container -->
+                <div id="viewContainer"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tooltip container (used by both views) -->
+
+    <script src="tree-view.js"></script>
+    <script src="timeline-view.js"></script>
+
+    <script>
+    // ─── App State ─────────────────────────────────────────
+    const state = {
+        currentView: 'tree',  // 'tree' | 'timeline'
+        showDone: true,
+        activeTagFilters: new Set(), // empty = all
+        activeStatus: 'all',
+        roadmapData: null,
+        theme: 'dark',
+    };
+
+    let treeView = null;
+    let timelineView = null;
+
+    // ─── Init ──────────────────────────────────────────────
+
+    async function init() {
+        setupEventListeners();
+        detectTheme();
+        await loadData();
+        renderCurrentView();
+    }
+
+    function setupEventListeners() {
+        document.getElementById('btnTreeView').addEventListener('click', () => switchView('tree'));
+        document.getElementById('btnTimelineView').addEventListener('click', () => switchView('timeline'));
+        document.getElementById('btnToggleDone').addEventListener('click', toggleDone);
+        document.getElementById('btnZoomIn').addEventListener('click', () => { timelineView?.zoomIn(); renderCurrentView(); });
+        document.getElementById('btnZoomOut').addEventListener('click', () => { timelineView?.zoomOut(); renderCurrentView(); });
+        document.getElementById('btnRefresh').addEventListener('click', refreshData);
+        document.getElementById('btnTheme').addEventListener('click', toggleTheme);
+
+        // Status filter clicks
+        document.getElementById('statusFilters').addEventListener('click', (e) => {
+            const chip = e.target.closest('.filter-chip');
+            if (!chip) return;
+            document.querySelectorAll('#statusFilters .filter-chip').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            state.activeStatus = chip.dataset.status;
+            renderCurrentView();
+        });
+
+        // Listen for data updates from plugin.js
+        window.addEventListener('message', (e) => {
+            if (e.data?.source === 'project-roadmap-plugin' && e.data?.type === 'ROADMAP_DATA') {
+                state.roadmapData = e.data.data;
+                renderCurrentView();
+            }
+        });
+    }
+
+    // ─── Data Loading ──────────────────────────────────────
+
+    async function loadData() {
+        // Try to get data from plugin global
+        if (window.__roadmapData) {
+            state.roadmapData = window.__roadmapData;
+        } else if (window.ProjectRoadmapPlugin) {
+            state.roadmapData = window.ProjectRoadmapPlugin.getRoadmapData();
+        } else if (window.parent && window.parent.ProjectRoadmapPlugin) {
+            state.roadmapData = window.parent.ProjectRoadmapPlugin.getRoadmapData();
+        } else if (window.parent && window.parent.__roadmapData) {
+            state.roadmapData = window.parent.__roadmapData;
+        }
+
+        // If still no data, try polling (plugin might not be ready)
+        if (!state.roadmapData) {
+            await new Promise(resolve => setTimeout(resolve, 500));
+            if (window.__roadmapData) state.roadmapData = window.__roadmapData;
+            else if (window.parent?.__roadmapData) state.roadmapData = window.parent.__roadmapData;
+        }
+
+        // If still nothing, try PluginAPI directly (iframe context)
+        if (!state.roadmapData && window.PluginAPI) {
+            try {
+                const [projects, tags, tasks] = await Promise.all([
+                    window.PluginAPI.getAllProjects(),
+                    window.PluginAPI.getAllTags(),
+                    window.PluginAPI.getTasks()
+                ]);
+                state.roadmapData = buildRoadmapFromRaw(projects, tags, tasks);
+            } catch (err) {
+                console.warn('Could not load via PluginAPI:', err);
+            }
+        }
+
+        if (!state.roadmapData) {
+            // Generate demo data for preview
+            state.roadmapData = generateDemoData();
+        }
+    }
+
+    async function refreshData() {
+        const btn = document.getElementById('btnRefresh');
+        btn.style.transform = 'rotate(360deg)';
+        btn.style.transition = 'transform 0.5s ease';
+        setTimeout(() => { btn.style.transform = ''; btn.style.transition = ''; }, 500);
+
+        await loadData();
+        renderCurrentView();
+    }
+
+    // ─── Rendering ─────────────────────────────────────────
+
+    function renderCurrentView() {
+        const container = document.getElementById('viewContainer');
+        const filteredData = applyFilters(state.roadmapData);
+
+        updateStats(filteredData);
+        updateTagFilters(state.roadmapData);
+
+        if (state.currentView === 'tree') {
+            if (!treeView) treeView = new TreeView(container, { showDoneTasks: state.showDone });
+            treeView.toggleDoneTasks(state.showDone);
+            treeView.render(filteredData);
+        } else {
+            if (!timelineView) timelineView = new TimelineView(container);
+            timelineView.render(filteredData);
+        }
+    }
+
+    function switchView(view) {
+        state.currentView = view;
+
+        // Update toggle buttons
+        document.getElementById('btnTreeView').classList.toggle('active', view === 'tree');
+        document.getElementById('btnTimelineView').classList.toggle('active', view === 'timeline');
+
+        // Show/hide zoom buttons
+        document.getElementById('btnZoomIn').style.display = view === 'timeline' ? '' : 'none';
+        document.getElementById('btnZoomOut').style.display = view === 'timeline' ? '' : 'none';
+
+        // Re-create the view
+        treeView = null;
+        timelineView = null;
+        renderCurrentView();
+    }
+
+    function toggleDone() {
+        state.showDone = !state.showDone;
+        const btn = document.getElementById('btnToggleDone');
+        btn.classList.toggle('active', state.showDone);
+        renderCurrentView();
+    }
+
+    // ─── Filtering ─────────────────────────────────────────
+
+    function applyFilters(data) {
+        if (!data) return null;
+
+        let filtered = { ...data };
+
+        // Tag filter
+        if (state.activeTagFilters.size > 0) {
+            filtered.tree = data.tree.filter(tag => state.activeTagFilters.has(tag.id));
+        }
+
+        // Status filter
+        if (state.activeStatus !== 'all') {
+            filtered = filterByStatus(filtered, state.activeStatus);
+        }
+
+        // Done filter
+        if (!state.showDone) {
+            filtered = filterByStatus(filtered, 'not-done');
+        }
+
+        return filtered;
+    }
+
+    function filterByStatus(data, status) {
+        const filterTask = (node) => {
+            if (status === 'done') return node.isDone === true;
+            if (status === 'todo') return !node.isDone && !(node.timeSpent > 0);
+            if (status === 'in-progress') return !node.isDone && node.timeSpent > 0;
+            if (status === 'not-done') return !node.isDone;
+            return true;
+        };
+
+        const filterChildren = (children) => {
+            return children
+                .map(child => {
+                    if (child.type === 'task') {
+                        const filteredSubTasks = (child.children || []).filter(filterTask);
+                        if (filterTask(child) || filteredSubTasks.length > 0) {
+                            return { ...child, children: filteredSubTasks };
+                        }
+                        return null;
+                    }
+                    if (child.type === 'project') {
+                        const filteredTasks = filterChildren(child.children);
+                        if (filteredTasks.length > 0) {
+                            return { ...child, children: filteredTasks };
+                        }
+                        return null;
+                    }
+                    return child;
+                })
+                .filter(Boolean);
+        };
+
+        return {
+            ...data,
+            tree: data.tree
+                .map(tag => ({
+                    ...tag,
+                    children: filterChildren(tag.children),
+                }))
+                .filter(tag => tag.children.length > 0),
+            untaggedProjects: filterChildren(data.untaggedProjects || []),
+        };
+    }
+
+    // ─── Stats ─────────────────────────────────────────────
+
+    function updateStats(data) {
+        const statsBar = document.getElementById('statsBar');
+        const statsContainer = document.getElementById('statsContainer');
+
+        if (!data) {
+            statsBar.innerHTML = '';
+            statsContainer.innerHTML = 'No data';
+            return;
+        }
+
+        // Collect all stats
+        let totalTasks = 0, doneTasks = 0, totalEstimate = 0, totalSpent = 0;
+        let totalProjects = 0, totalAreas = 0;
+
+        for (const tag of data.tree) {
+            totalAreas++;
+            for (const project of tag.children) {
+                totalProjects++;
+                totalTasks += project.totalTasks;
+                doneTasks += project.doneTasks;
+                totalEstimate += project.totalEstimate;
+                totalSpent += project.totalSpent;
+            }
+        }
+        for (const project of (data.untaggedProjects || [])) {
+            totalProjects++;
+            totalTasks += project.totalTasks;
+            doneTasks += project.doneTasks;
+            totalEstimate += project.totalEstimate;
+            totalSpent += project.totalSpent;
+        }
+
+        const pct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
+        const remaining = Math.max(0, totalEstimate - totalSpent);
+
+        // Stats bar (top)
+        statsBar.innerHTML = `
+            <div class="stat-pill">
+                <div class="stat-dot" style="background: var(--accent)"></div>
+                <span class="stat-value">${totalAreas}</span> areas
+            </div>
+            <div class="stat-pill">
+                <div class="stat-dot" style="background: var(--branch-4)"></div>
+                <span class="stat-value">${totalProjects}</span> projects
+            </div>
+            <div class="stat-pill">
+                <div class="stat-dot" style="background: var(--branch-6)"></div>
+                <span class="stat-value">${doneTasks}/${totalTasks}</span> tasks (${pct}%)
+            </div>
+            <div class="stat-pill">
+                <div class="stat-dot" style="background: var(--warning)"></div>
+                <span class="stat-value">${formatDuration(remaining)}</span> remaining
+            </div>
+        `;
+
+        // Sidebar stats
+        statsContainer.innerHTML = `
+            <div>${totalAreas} areas • ${totalProjects} projects</div>
+            <div>${doneTasks}/${totalTasks} tasks done (${pct}%)</div>
+            <div>Est: ${formatDuration(totalEstimate)}</div>
+            <div>Spent: ${formatDuration(totalSpent)}</div>
+            <div>Remaining: <strong>${formatDuration(remaining)}</strong></div>
+        `;
+    }
+
+    function updateTagFilters(data) {
+        const container = document.getElementById('tagFilters');
+        if (!data) return;
+
+        const currentFilters = container.innerHTML;
+        const tags = data.tree || [];
+
+        let html = `<button class="filter-chip ${state.activeTagFilters.size === 0 ? 'active' : ''}" data-tag="all">All</button>`;
+        for (const tag of tags) {
+            const isActive = state.activeTagFilters.has(tag.id);
+            html += `<button class="filter-chip ${isActive ? 'active' : ''}" data-tag="${tag.id}">
+                <span class="chip-dot" style="background: ${tag.color}"></span>
+                ${tag.title} (${tag.totalTasks})
+            </button>`;
+        }
+
+        if (container.innerHTML !== html) {
+            container.innerHTML = html;
+
+            // Attach click handlers
+            container.addEventListener('click', (e) => {
+                const chip = e.target.closest('.filter-chip');
+                if (!chip) return;
+
+                const tagId = chip.dataset.tag;
+                if (tagId === 'all') {
+                    state.activeTagFilters.clear();
+                } else {
+                    if (state.activeTagFilters.has(tagId)) {
+                        state.activeTagFilters.delete(tagId);
+                    } else {
+                        state.activeTagFilters.add(tagId);
+                    }
+                }
+
+                renderCurrentView();
+            });
+        }
+    }
+
+    // ─── Theme ─────────────────────────────────────────────
+
+    function detectTheme() {
+        // Try to detect SP theme
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        state.theme = prefersDark ? 'dark' : 'light';
+        applyTheme();
+    }
+
+    function toggleTheme() {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+        document.getElementById('btnTheme').textContent = state.theme === 'dark' ? '🌙' : '☀️';
+    }
+
+    function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.theme);
+    }
+
+    // ─── Helpers ───────────────────────────────────────────
+
+    function formatDuration(ms) {
+        if (!ms || ms <= 0) return '0h';
+        const hours = ms / (1000 * 60 * 60);
+        if (hours < 1) return `${Math.round(hours * 60)}m`;
+        return `${Math.round(hours * 10) / 10}h`;
+    }
+
+    // ─── Fallback: Build from raw API data ─────────────────
+
+    function buildRoadmapFromRaw(projects, tags, tasks) {
+        // Simplified version of what plugin.ts does
+        const taskMap = new Map();
+        for (const t of tasks) taskMap.set(t.id, t);
+
+        const tagProjectMap = new Map();
+        for (const t of tasks) {
+            if (!t.projectId) continue;
+            for (const tagId of (t.tagIds || [])) {
+                if (!tagProjectMap.has(tagId)) tagProjectMap.set(tagId, new Set());
+                tagProjectMap.get(tagId).add(t.projectId);
+            }
+        }
+
+        const colors = ['#6366f1','#8b5cf6','#ec4899','#f43f5e','#f97316','#eab308','#22c55e','#14b8a6','#06b6d4','#3b82f6'];
+        const tree = [];
+        const processed = new Set();
+        let ci = 0;
+
+        for (const tag of tags) {
+            if (tag.id === 'TODAY') continue;
+            const pids = tagProjectMap.get(tag.id);
+            if (!pids) continue;
+
+            const pNodes = [];
+            for (const pid of pids) {
+                const proj = projects.find(p => p.id === pid);
+                if (!proj || proj.isArchived) continue;
+
+                const ptasks = tasks.filter(t => t.projectId === pid && !t.parentId);
+                const tNodes = ptasks.map(t => ({
+                    id: t.id, type: 'task', title: t.title, children: [],
+                    totalTasks: 1, doneTasks: t.isDone ? 1 : 0,
+                    totalEstimate: t.timeEstimate || 0, totalSpent: t.timeSpent || 0,
+                    isDone: t.isDone, timeEstimate: t.timeEstimate, timeSpent: t.timeSpent,
+                    dueDay: t.dueDay, deadlineDay: t.deadlineDay, created: t.created,
+                }));
+
+                const tt = tNodes.reduce((s, n) => s + n.totalTasks, 0);
+                const dt = tNodes.reduce((s, n) => s + n.doneTasks, 0);
+                const te = tNodes.reduce((s, n) => s + n.totalEstimate, 0);
+                const ts = tNodes.reduce((s, n) => s + n.totalSpent, 0);
+
+                pNodes.push({
+                    id: pid, type: 'project', title: proj.title, children: tNodes,
+                    totalTasks: tt, doneTasks: dt, totalEstimate: te, totalSpent: ts,
+                });
+                processed.add(pid);
+            }
+
+            if (pNodes.length > 0) {
+                const tt = pNodes.reduce((s,n) => s+n.totalTasks, 0);
+                const dt = pNodes.reduce((s,n) => s+n.doneTasks, 0);
+                const te = pNodes.reduce((s,n) => s+n.totalEstimate, 0);
+                const ts = pNodes.reduce((s,n) => s+n.totalSpent, 0);
+                tree.push({
+                    id: tag.id, type: 'tag', title: tag.title, children: pNodes,
+                    totalTasks: tt, doneTasks: dt, totalEstimate: te, totalSpent: ts,
+                    color: colors[ci++ % colors.length],
+                });
+            }
+        }
+
+        const untagged = [];
+        for (const proj of projects) {
+            if (processed.has(proj.id) || proj.isArchived) continue;
+            const ptasks = tasks.filter(t => t.projectId === proj.id && !t.parentId);
+            if (ptasks.length === 0) continue;
+            const tNodes = ptasks.map(t => ({
+                id: t.id, type: 'task', title: t.title, children: [],
+                totalTasks: 1, doneTasks: t.isDone ? 1 : 0,
+                totalEstimate: t.timeEstimate || 0, totalSpent: t.timeSpent || 0,
+                isDone: t.isDone, timeEstimate: t.timeEstimate, timeSpent: t.timeSpent,
+                dueDay: t.dueDay, deadlineDay: t.deadlineDay, created: t.created,
+            }));
+            const tt = tNodes.reduce((s,n)=>s+n.totalTasks,0);
+            const dt = tNodes.reduce((s,n)=>s+n.doneTasks,0);
+            const te = tNodes.reduce((s,n)=>s+n.totalEstimate,0);
+            const ts = tNodes.reduce((s,n)=>s+n.totalSpent,0);
+            untagged.push({ id: proj.id, type:'project', title: proj.title, children: tNodes,
+                totalTasks: tt, doneTasks: dt, totalEstimate: te, totalSpent: ts });
+        }
+
+        return { tree, untaggedProjects: untagged, orphanTasks: [], lastUpdated: new Date().toISOString() };
+    }
+
+    // ─── Demo Data (preview when no SP connected) ──────────
+
+    function generateDemoData() {
+        const now = Date.now();
+        const day = 86400000;
+        const hour = 3600000;
+
+        return {
+            tree: [
+                {
+                    id: 'tag-dev', type: 'tag', title: 'Desenvolvimento', color: '#6366f1',
+                    totalTasks: 8, doneTasks: 3, totalEstimate: 32 * hour, totalSpent: 14 * hour,
+                    children: [
+                        {
+                            id: 'proj-citeknow', type: 'project', title: 'CiteKnow',
+                            totalTasks: 4, doneTasks: 2, totalEstimate: 16 * hour, totalSpent: 9 * hour,
+                            children: [
+                                { id: 't1', type: 'task', title: 'Setup FastAPI backend', children: [],
+                                  totalTasks: 1, doneTasks: 1, totalEstimate: 3*hour, totalSpent: 3*hour,
+                                  isDone: true, timeEstimate: 3*hour, timeSpent: 3*hour, created: now - 10*day },
+                                { id: 't2', type: 'task', title: 'Design search UI', children: [],
+                                  totalTasks: 1, doneTasks: 1, totalEstimate: 4*hour, totalSpent: 4*hour,
+                                  isDone: true, timeEstimate: 4*hour, timeSpent: 4*hour, created: now - 8*day, dueDay: new Date(now - 2*day).toISOString().split('T')[0] },
+                                { id: 't3', type: 'task', title: 'Implement citation parser', children: [],
+                                  totalTasks: 1, doneTasks: 0, totalEstimate: 6*hour, totalSpent: 2*hour,
+                                  isDone: false, timeEstimate: 6*hour, timeSpent: 2*hour, created: now - 5*day, dueDay: new Date(now + 3*day).toISOString().split('T')[0] },
+                                { id: 't4', type: 'task', title: 'Add export to BibTeX', children: [],
+                                  totalTasks: 1, doneTasks: 0, totalEstimate: 3*hour, totalSpent: 0,
+                                  isDone: false, timeEstimate: 3*hour, timeSpent: 0, created: now - 3*day, dueDay: new Date(now + 7*day).toISOString().split('T')[0] },
+                            ],
+                        },
+                        {
+                            id: 'proj-athena', type: 'project', title: 'Athena Framework',
+                            totalTasks: 4, doneTasks: 1, totalEstimate: 16 * hour, totalSpent: 5 * hour,
+                            children: [
+                                { id: 't5', type: 'task', title: 'Plugin system refactor', children: [],
+                                  totalTasks: 1, doneTasks: 0, totalEstimate: 8*hour, totalSpent: 3*hour,
+                                  isDone: false, timeEstimate: 8*hour, timeSpent: 3*hour, created: now - 14*day, deadlineDay: new Date(now + 5*day).toISOString().split('T')[0] },
+                                { id: 't6', type: 'task', title: 'Semantic search upgrade', children: [],
+                                  totalTasks: 1, doneTasks: 0, totalEstimate: 3*hour, totalSpent: 0,
+                                  isDone: false, timeEstimate: 3*hour, timeSpent: 0, created: now - 7*day },
+                                { id: 't7', type: 'task', title: 'Write ARCHITECTURE.md', children: [],
+                                  totalTasks: 1, doneTasks: 1, totalEstimate: 2*hour, totalSpent: 2*hour,
+                                  isDone: true, timeEstimate: 2*hour, timeSpent: 2*hour, created: now - 20*day },
+                                { id: 't8', type: 'task', title: 'Add uber-skills compiler', children: [],
+                                  totalTasks: 1, doneTasks: 0, totalEstimate: 3*hour, totalSpent: 0,
+                                  isDone: false, timeEstimate: 3*hour, timeSpent: 0, created: now - 2*day },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    id: 'tag-trading', type: 'tag', title: 'Trading', color: '#f97316',
+                    totalTasks: 3, doneTasks: 0, totalEstimate: 20 * hour, totalSpent: 2 * hour,
+                    children: [
+                        {
+                            id: 'proj-dashboard', type: 'project', title: 'Trading Dashboard',
+                            totalTasks: 3, doneTasks: 0, totalEstimate: 20 * hour, totalSpent: 2 * hour,
+                            children: [
+                                { id: 't9', type: 'task', title: 'Backtest engine', children: [],
+                                  totalTasks: 1, doneTasks: 0, totalEstimate: 12*hour, totalSpent: 2*hour,
+                                  isDone: false, timeEstimate: 12*hour, timeSpent: 2*hour, created: now - 30*day, deadlineDay: new Date(now + 14*day).toISOString().split('T')[0] },
+                                { id: 't10', type: 'task', title: 'Risk metrics panel', children: [],
+                                  totalTasks: 1, doneTasks: 0, totalEstimate: 5*hour, totalSpent: 0,
+                                  isDone: false, timeEstimate: 5*hour, timeSpent: 0, created: now - 10*day },
+                                { id: 't11', type: 'task', title: 'Real-time data feed', children: [],
+                                  totalTasks: 1, doneTasks: 0, totalEstimate: 3*hour, totalSpent: 0,
+                                  isDone: false, timeEstimate: 3*hour, timeSpent: 0, created: now - 5*day },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    id: 'tag-pessoal', type: 'tag', title: 'Pessoal', color: '#22c55e',
+                    totalTasks: 2, doneTasks: 1, totalEstimate: 4 * hour, totalSpent: 2 * hour,
+                    children: [
+                        {
+                            id: 'proj-homelab', type: 'project', title: 'Home Lab',
+                            totalTasks: 2, doneTasks: 1, totalEstimate: 4 * hour, totalSpent: 2 * hour,
+                            children: [
+                                { id: 't12', type: 'task', title: 'Configure NAS', children: [],
+                                  totalTasks: 1, doneTasks: 1, totalEstimate: 2*hour, totalSpent: 2*hour,
+                                  isDone: true, timeEstimate: 2*hour, timeSpent: 2*hour, created: now - 15*day },
+                                { id: 't13', type: 'task', title: 'Setup Plex server', children: [],
+                                  totalTasks: 1, doneTasks: 0, totalEstimate: 2*hour, totalSpent: 0,
+                                  isDone: false, timeEstimate: 2*hour, timeSpent: 0, created: now - 3*day, dueDay: new Date(now + 10*day).toISOString().split('T')[0] },
+                            ],
+                        },
+                    ],
+                },
+            ],
+            untaggedProjects: [],
+            orphanTasks: [],
+            lastUpdated: new Date().toISOString(),
+        };
+    }
+
+    // ─── Start ─────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', init);
+
+    // Also try to init if DOM is already loaded (iframe)
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        init();
+    }
+    </script>
+</body>
+</html>
